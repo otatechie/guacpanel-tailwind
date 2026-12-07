@@ -28,7 +28,7 @@
         "eslint-config-prettier": "^10.1.8",
         "eslint-formatter-compact": "^8.40.0",
         "eslint-plugin-vue": "^10.6.2",
-        "happy-dom": "^20.11.6",
+        "happy-dom": "^21.0.4",
         "laravel-echo": "^2.2.6",
         "laravel-vite-plugin": "^2.0.0",
         "postcss": "^8.5.1",
@@ -76,5 +76,8 @@
         "vue-prism-component": "^2.0.0",
         "vue-sonner": "^2.0.9",
         "ziggy-js": "^2.3.0"
+    },
+    "overrides": {
+        "ws": "^8.23.1"
     }
 }
