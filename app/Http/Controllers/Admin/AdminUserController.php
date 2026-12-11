@@ -95,6 +95,7 @@ class AdminUserController extends Controller implements HasMiddleware
         $user = User::create($validatedData);
 
         if (!empty($validatedData['role'])) {
+            abort_unless($request->user()->canAny(['manage-roles', 'manage-users']), 403);
             $user->assignRole($validatedData['role']);
         }
 
@@ -182,10 +183,12 @@ class AdminUserController extends Controller implements HasMiddleware
         $user->update($attributes);
 
         if ($request->has('role')) {
+            abort_unless($request->user()->canAny(['manage-roles', 'manage-users']), 403);
             $user->syncRoles(array_filter([$request->role]));
         }
 
         if ($request->has('permissions')) {
+            abort_unless($request->user()->canAny(['manage-permissions', 'manage-users']), 403);
             $user->syncPermissions($request->permissions ?? []);
         }
 
