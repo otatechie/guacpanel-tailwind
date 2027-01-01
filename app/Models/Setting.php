@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use OwenIt\Auditing\Contracts\Auditable;
 
 class Setting extends Model implements Auditable
@@ -19,4 +20,10 @@ class Setting extends Model implements Auditable
         'passwordless_login' => 'boolean',
         'two_factor_authentication' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(fn() => Cache::forget('passwordless_login'));
+        static::deleted(fn() => Cache::forget('passwordless_login'));
+    }
 }

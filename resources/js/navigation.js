@@ -23,6 +23,7 @@ export const workspaceNav = [
         name: 'Charts',
         route: 'chart.index',
         icon: 'chart',
+        permission: ['view-users', 'manage-users', 'manage-settings', 'view-audits'],
         keywords: ['analytics', 'graphs', 'data'],
     },
     {

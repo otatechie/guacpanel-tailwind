@@ -63,7 +63,7 @@ return [
     |
     */
 
-    'strict' => false,
+    'strict' => true,
 
     /*
     |--------------------------------------------------------------------------
@@ -75,7 +75,7 @@ return [
     |
     */
 
-    'exclude' => [],
+    'exclude' => ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'restore_token'],
 
     /*
     |--------------------------------------------------------------------------

@@ -82,13 +82,16 @@ test('existing user can request magic login link', function () {
 });
 
 test('user cannot request magic link for nonexistent email', function () {
+    Mail::fake();
     $nonexistentEmail = $this->faker->safeEmail();
 
     $response = $this->post(route('magic.login'), [
         'email' => $nonexistentEmail,
     ]);
 
-    $response->assertSessionHasErrors(['email']);
+    $response->assertSessionHas('success');
+    $response->assertSessionHasNoErrors();
+    Mail::assertNothingSent();
 });
 
 test('user can authenticate with valid magic link token', function () {

@@ -11,7 +11,7 @@ class ShareSystemNotifications
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->inertia()) {
+        if ($request->inertia() && $request->user()) {
             inertia()->share('systemNotifications', $this->bannerNotifications($request));
         }
 

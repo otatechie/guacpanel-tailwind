@@ -45,6 +45,7 @@ class UserObserver
     {
         $user->update([
             'restore_date' => Carbon::now(),
+            'restore_token' => null,
         ]);
 
         $this->resetUserCache($user);

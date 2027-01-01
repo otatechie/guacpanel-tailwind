@@ -17,6 +17,13 @@ class AdminUsersVerificationController extends Controller implements HasMiddlewa
 
     public function toggle(Request $request, User $user)
     {
+        abort_if($user->id === $request->user()->id, 403, 'You cannot modify your own email verification status.');
+        abort_if(
+            $user->isSuperUser() && !$request->user()->isSuperUser(),
+            403,
+            __('notifications.errors.su_status_cannot_be_modified'),
+        );
+
         $user->update([
             'email_verified_at' => $user->email_verified_at ? null : now(),
         ]);

@@ -69,7 +69,11 @@
     {{-- Colours come from `body { @apply bg-background text-foreground }` in app.css.
          Utilities here would shadow it — that is how dark:bg-gray-900 painted blue. --}}
     <body @class(['antialiased', 'h-full'])>
-        @routes
+        @auth
+            @routes
+        @else
+            @routes('guest')
+        @endauth
         @inertia
     </body>
 </html>

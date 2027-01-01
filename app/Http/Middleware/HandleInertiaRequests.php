@@ -77,9 +77,25 @@ class HandleInertiaRequests extends Middleware
                 'notificationInDemoMode' => config('guacpanel.notifications.in_demo'),
             ],
 
-            'notifications' => fn() => $this->resolveNotifications($request, 1000, [
-                'dismissed' => 'undismissed',
-            ]),
+            'notifications' => fn() => config('guacpanel.notifications.enabled') &&
+            $user?->canAny(['view-notifications', 'manage-notifications'])
+                ? $this->resolveNotifications($request, 100, [
+                    'per_page' => 100,
+                    'dismissed' => 'undismissed',
+                ])
+                : [
+                    'data' => [],
+                    'links' => [],
+                    'meta' => [
+                        'total' => 0,
+                        'per_page' => 0,
+                        'current_page' => 1,
+                        'last_page' => 1,
+                        'from' => null,
+                        'to' => null,
+                        'total_all' => 0,
+                    ],
+                ],
 
             'demo' => [
                 'notifications_enabled' => config('guacpanel.demo.notifications.enabled'),

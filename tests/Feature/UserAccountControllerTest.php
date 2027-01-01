@@ -87,6 +87,7 @@ test('it allows users to update expired password with valid data', function () {
         ->withSession(['_token' => 'test-token'])
         ->post(route('user.password.expired.update'), [
             '_token' => 'test-token',
+            'current_password' => 'password',
             'password' => 'NewPassword123!',
             'password_confirmation' => 'NewPassword123!',
         ]);

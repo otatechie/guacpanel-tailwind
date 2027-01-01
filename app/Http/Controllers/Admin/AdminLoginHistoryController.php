@@ -23,7 +23,7 @@ class AdminLoginHistoryController extends Controller implements HasMiddleware
     public function index(Request $request)
     {
         $result = $this->dataTable->process(
-            query: LoginHistory::with('user')
+            query: LoginHistory::with('user:id,name')
                 ->select(['id', 'user_id', 'user_type', 'ip_address', 'user_agent', 'login_at', 'login_successful'])
                 ->orderByDesc('login_at'),
             request: $request,
@@ -37,21 +37,25 @@ class AdminLoginHistoryController extends Controller implements HasMiddleware
                     $agent = new Agent();
                     $agent->setUserAgent($item->user_agent);
 
-                    $item->login_at_diff = $item->login_at?->diffForHumans();
-                    $item->login_at_exact = $item->login_at?->toDayDateTimeString();
-                    $item->device_info = [
-                        'device' => $agent->device() ?: 'Unknown',
-                        'platform' => $agent->platform() ?: 'Unknown',
-                        'browser' => $agent->browser() ?: 'Unknown',
+                    return [
+                        'id' => $item->id,
+                        'user_id' => $item->user_id,
+                        'ip_address' => $item->ip_address,
+                        'user_agent' => $item->user_agent,
+                        'login_at' => $item->login_at,
+                        'login_successful' => (bool) $item->login_successful,
+                        'login_at_diff' => $item->login_at?->diffForHumans(),
+                        'login_at_exact' => $item->login_at?->toDayDateTimeString(),
+                        'device_info' => [
+                            'device' => $agent->device() ?: 'Unknown',
+                            'platform' => $agent->platform() ?: 'Unknown',
+                            'browser' => $agent->browser() ?: 'Unknown',
+                        ],
+                        'status' => [
+                            'success' => (bool) $item->login_successful,
+                        ],
+                        'username' => $item->user?->name ?? 'Unknown User',
                     ];
-
-                    $item->status = [
-                        'success' => (bool) $item->login_successful,
-                    ];
-
-                    $item->username = $item->user?->name ?? 'Unknown User';
-
-                    return $item;
                 },
             ],
         );

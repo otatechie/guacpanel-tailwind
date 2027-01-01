@@ -44,11 +44,11 @@ trait AppNotificationsHelperTrait
         $perPageRaw = $filters['per_page'] ?? $limit;
 
         if ($perPageRaw === 'all') {
-            $limit = max(1, $totalAll);
+            $limit = max(1, min($totalAll, 500));
         } else {
             $perPage = (int) $perPageRaw;
             $limit = $perPage > 0 ? $perPage : $limit;
-            $limit = max(1, min($limit, 1000));
+            $limit = max(1, min($limit, 500));
         }
 
         $scope = (string) ($filters['scope'] ?? 'all');
@@ -65,6 +65,12 @@ trait AppNotificationsHelperTrait
                 $join->on('anr.app_notification_id', '=', 'an.id')->where('anr.user_id', '=', $userId);
             })
             ->whereNull('an.deleted_at')
+            ->where(function ($q) {
+                $q->whereNull('an.scheduled_on')->orWhere('an.scheduled_on', '<=', now());
+            })
+            ->where(function ($q) {
+                $q->whereNull('an.auto_expire_on')->orWhere('an.auto_expire_on', '>=', now());
+            })
             ->where(function ($q) use ($userId) {
                 $q->where(function ($q) use ($userId) {
                     $q->where('an.scope', '=', 'user')
@@ -277,6 +283,12 @@ trait AppNotificationsHelperTrait
                 $join->on('anr.app_notification_id', '=', 'an.id')->where('anr.user_id', '=', $userId);
             })
             ->whereNull('an.deleted_at')
+            ->where(function ($q) {
+                $q->whereNull('an.scheduled_on')->orWhere('an.scheduled_on', '<=', now());
+            })
+            ->where(function ($q) {
+                $q->whereNull('an.auto_expire_on')->orWhere('an.auto_expire_on', '>=', now());
+            })
             ->where(function ($q) use ($userId) {
                 $q->where(function ($q) use ($userId) {
                     $q->where('an.scope', '=', 'user')
@@ -449,6 +461,12 @@ trait AppNotificationsHelperTrait
                 $join->on('anr.app_notification_id', '=', 'an.id')->where('anr.user_id', '=', $userId);
             })
             ->whereNull('an.deleted_at')
+            ->where(function ($q) {
+                $q->whereNull('an.scheduled_on')->orWhere('an.scheduled_on', '<=', now());
+            })
+            ->where(function ($q) {
+                $q->whereNull('an.auto_expire_on')->orWhere('an.auto_expire_on', '>=', now());
+            })
             ->where(function ($q) use ($userId) {
                 $q->where(function ($q) use ($userId) {
                     $q->where('an.scope', '=', 'user')
@@ -588,6 +606,12 @@ trait AppNotificationsHelperTrait
                 $join->on('anr.app_notification_id', '=', 'an.id')->where('anr.user_id', '=', $userId);
             })
             ->whereNull('an.deleted_at')
+            ->where(function ($q) {
+                $q->whereNull('an.scheduled_on')->orWhere('an.scheduled_on', '<=', now());
+            })
+            ->where(function ($q) {
+                $q->whereNull('an.auto_expire_on')->orWhere('an.auto_expire_on', '>=', now());
+            })
             ->where(function ($q) use ($userId) {
                 $q->where(function ($q) use ($userId) {
                     $q->where('an.scope', '=', 'user')

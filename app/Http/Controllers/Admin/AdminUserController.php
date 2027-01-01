@@ -9,7 +9,9 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 class AdminUserController extends Controller implements HasMiddleware
@@ -74,7 +76,7 @@ class AdminUserController extends Controller implements HasMiddleware
             'users' => $result['data'],
             'deletedUsers' => $deletedUsers,
             'roles' => [
-                'data' => Role::select(['id', 'name'])->get(),
+                'data' => $this->assignableRoles($request->user()),
             ],
             'filters' => $result['filters'],
         ]);
@@ -87,12 +89,23 @@ class AdminUserController extends Controller implements HasMiddleware
         $validatedData = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'unique:users'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', Password::default(), 'confirmed'],
             'role' => ['nullable', 'exists:roles,id'],
             'force_password_change' => ['boolean'],
         ]);
 
-        $user = User::create($validatedData);
+        if (!empty($validatedData['role'])) {
+            $this->authorizeRoleAssignment($request->user(), $validatedData['role']);
+        }
+
+        $user = User::create([
+            'name' => $validatedData['name'],
+            'email' => $validatedData['email'],
+            'password' => $validatedData['password'],
+            'force_password_change' => (bool) ($validatedData['force_password_change'] ?? false),
+            'password_changed_at' => now(),
+            'password_expiry_at' => now()->addMonths(3),
+        ]);
 
         if (!empty($validatedData['role'])) {
             $user->assignRole($validatedData['role']);
@@ -131,7 +144,7 @@ class AdminUserController extends Controller implements HasMiddleware
             ],
             'rolePermissionCount' => $user->getPermissionsViaRoles()->count(),
             'roles' => [
-                'data' => Role::select(['id', 'name'])->get(),
+                'data' => $this->assignableRoles($request->user()),
             ],
         ]);
     }
@@ -140,9 +153,12 @@ class AdminUserController extends Controller implements HasMiddleware
     {
         abort_unless($request->user()->canAny(['edit-users', 'manage-users']), 403);
 
+        $actor = $request->user();
         $user = User::findOrFail($id);
 
         if ($user->isSuperUser()) {
+            abort_unless($actor->isSuperUser(), 403, __('notifications.errors.su_status_cannot_be_modified'));
+
             $currentRoleId = $user->roles->first()?->id;
             $isRoleBeingChanged = $request->has('role') && $request->role != $currentRoleId;
 
@@ -161,6 +177,35 @@ class AdminUserController extends Controller implements HasMiddleware
             'auto_destroy' => ['boolean'],
             'force_password_change' => ['boolean'],
         ]);
+
+        if ($request->has('role') && !$actor->isSuperUser()) {
+            $currentRoleId = $user->roles->first()?->id;
+            $submittedRoleId = $request->filled('role') ? $request->role : null;
+
+            if ((string) $submittedRoleId !== (string) $currentRoleId) {
+                abort_if($user->id === $actor->id, 403, 'You cannot change your own role.');
+
+                if ($submittedRoleId !== null) {
+                    $this->authorizeRoleAssignment($actor, $submittedRoleId);
+                }
+            }
+        }
+
+        if ($request->has('permissions') && !$actor->isSuperUser()) {
+            $existingIds = $user->getDirectPermissions()->pluck('id')->map(fn($pid) => (string) $pid)->all();
+            $submittedIds = collect($request->permissions ?? [])
+                ->map(fn($pid) => (string) $pid)
+                ->all();
+            $addedIds = array_diff($submittedIds, $existingIds);
+
+            if (!empty($addedIds)) {
+                abort_if($user->id === $actor->id, 403, 'You cannot grant yourself permissions.');
+                abort_unless($actor->can('manage-permissions'), 403);
+
+                $addedPermNames = Permission::whereIn('id', $addedIds)->pluck('name')->all();
+                abort_unless($this->actorHoldsAllPermissions($actor, $addedPermNames), 403);
+            }
+        }
 
         if ($request->force_password_change && $request->disable_account) {
             return back()->withErrors([
@@ -190,6 +235,42 @@ class AdminUserController extends Controller implements HasMiddleware
         }
 
         return redirect()->back()->with('success', __('notifications.admin.user_account_updated_successfully'));
+    }
+
+    private function assignableRoles(User $actor)
+    {
+        return Role::select(['id', 'name'])
+            ->when(!$actor->isSuperUser(), fn($q) => $q->where('name', '!=', 'superuser'))
+            ->get();
+    }
+
+    private function authorizeRoleAssignment(User $actor, mixed $roleId): void
+    {
+        if ($actor->isSuperUser()) {
+            return;
+        }
+
+        $role = Role::with('permissions:id,name')->findOrFail($roleId);
+
+        abort_if(strtolower($role->name) === 'superuser', 403, 'You cannot assign the superuser role.');
+
+        $rolePermNames = $role->permissions->pluck('name')->all();
+        abort_unless(
+            $this->actorHoldsAllPermissions($actor, $rolePermNames),
+            403,
+            'You cannot assign a role with permissions you do not hold.',
+        );
+    }
+
+    private function actorHoldsAllPermissions(User $actor, array $permissionNames): bool
+    {
+        if (empty($permissionNames)) {
+            return true;
+        }
+
+        $actorPermissions = $actor->getAllPermissions()->pluck('name')->all();
+
+        return empty(array_diff($permissionNames, $actorPermissions));
     }
 
     public function destroy(Request $request, $id)

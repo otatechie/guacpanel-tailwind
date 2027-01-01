@@ -9,7 +9,15 @@ defineOptions({
     layout: Auth,
 })
 
+defineProps({
+    hasPassword: {
+        type: Boolean,
+        default: true,
+    },
+})
+
 const form = useForm({
+    current_password: '',
     password: '',
     password_confirmation: '',
 })
@@ -40,6 +48,17 @@ const submit = () => {
 
         <form class="mt-6 space-y-4" @submit.prevent="submit">
             <FormInput
+                v-if="hasPassword"
+                id="current_password"
+                v-model="form.current_password"
+                label="Current password"
+                type="password"
+                autocomplete="current-password"
+                required
+                :disabled="form.processing"
+                :error="form.errors.current_password" />
+
+            <FormInput
                 id="password"
                 v-model="form.password"
                 label="New password"
@@ -67,7 +86,7 @@ const submit = () => {
             <div id="password-requirements" class="text-muted-foreground text-xs">
                 <p>Your new password needs:</p>
                 <ul class="mt-1 list-disc space-y-0.5 pl-4">
-                    <li>8 characters or more</li>
+                    <li>12 characters or more</li>
                     <li>Upper and lower case letters</li>
                     <li>A number</li>
                     <li>A symbol</li>

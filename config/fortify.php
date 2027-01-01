@@ -150,8 +150,8 @@ return [
         env('APP_UPDATE_PW_ENABLED', false) ? Features::updatePasswords() : false,
         env('APP_MFA_ENABLED', false)
             ? Features::twoFactorAuthentication([
-                // 'confirm' => true,
-                // 'confirmPassword' => true,
+                'confirm' => true,
+                'confirmPassword' => true,
                 // 'window' => 0,
             ])
             : null,

@@ -1,16 +1,18 @@
 <script setup>
 import Button from '@/Components/Button.vue'
-import { ref } from 'vue'
-import { useForm } from '@inertiajs/vue3'
+import { computed, ref } from 'vue'
+import { Link, useForm } from '@inertiajs/vue3'
 import { CopyIcon } from '@lucide/vue'
 import Modal from '@js/Components/Notifications/Modal.vue'
 import Alert from '@js/Components/Notifications/Alert.vue'
 import Badge from '@js/Components/Badge.vue'
+import FormInput from '@js/Components/Forms/FormInput.vue'
 
 const props = defineProps({
     user: { type: Object, required: true },
     qrCodeSvg: { type: String, default: null },
     recoveryCodes: { type: Array, default: () => [] },
+    twoFactorSecretsLocked: { type: Boolean, default: false },
     twoFactorEnabled: { type: Boolean, default: false },
     /* Off where a page title already names this section, so the two views do not
        stack the same words twice. */
@@ -21,10 +23,22 @@ const showDisableModal = ref(false)
 const showRegenerateModal = ref(false)
 const copied = ref(false)
 const enableForm = useForm({})
+const confirmForm = useForm({ code: '' })
 const regenerateForm = useForm({})
 const disableForm = useForm({})
 
+const isTwoFactorEnabled = computed(() => Boolean(props.user?.two_factor_enabled))
+const isTwoFactorConfirmed = computed(() => Boolean(props.user?.two_factor_confirmed))
+const qrCodeDataUri = computed(() =>
+    props.qrCodeSvg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(props.qrCodeSvg)}` : ''
+)
+
 const enableTwoFactor = () => enableForm.post(route('two-factor.enable'), { preserveScroll: true })
+const confirmTwoFactor = () =>
+    confirmForm.post(route('two-factor.confirm'), {
+        preserveScroll: true,
+        onSuccess: () => confirmForm.reset(),
+    })
 /* Regenerating voids the codes the user may have printed and put in a drawer,
    and nothing on screen says so until they are already gone. */
 const regenerateCodes = () =>
@@ -57,8 +71,8 @@ const copyAllCodes = async () => {
         <div>
             <div v-if="showHeading" class="flex items-center gap-2">
                 <h2 class="text-foreground text-base font-medium">Two-factor authentication</h2>
-                <Badge dot :variant="user.two_factor_secret ? 'success' : 'neutral'">
-                    {{ user.two_factor_secret ? 'On' : 'Off' }}
+                <Badge dot :variant="isTwoFactorEnabled ? 'success' : 'neutral'">
+                    {{ isTwoFactorEnabled ? (isTwoFactorConfirmed ? 'On' : 'Pending') : 'Off' }}
                 </Badge>
             </div>
             <p class="text-muted-foreground text-sm" :class="showHeading ? 'mt-1' : ''">
@@ -71,7 +85,7 @@ const copyAllCodes = async () => {
         </Alert>
 
         <!-- Not enabled yet -->
-        <template v-if="!user.two_factor_secret">
+        <template v-if="!isTwoFactorEnabled">
             <Button
                 variant="primary"
                 size="sm"
@@ -84,8 +98,21 @@ const copyAllCodes = async () => {
 
         <!-- Enabled: setup + recovery codes -->
         <template v-else>
+            <Alert v-if="twoFactorSecretsLocked" type="info">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <span>Confirm your password to view your QR code and recovery codes.</span>
+                    <Button
+                        :as="Link"
+                        :href="route('password.confirm')"
+                        variant="secondary"
+                        size="xs">
+                        Confirm password
+                    </Button>
+                </div>
+            </Alert>
+
             <!-- QR code -->
-            <div>
+            <div v-if="qrCodeDataUri">
                 <h3 class="text-foreground text-sm font-medium">Scan QR code</h3>
                 <p class="text-muted-foreground mt-1 text-sm">
                     Open your authenticator app and scan this code. Without one yet, get Ente for
@@ -106,22 +133,48 @@ const copyAllCodes = async () => {
                     </a>
                     .
                 </p>
-                <div
-                    v-if="qrCodeSvg"
-                    class="border-border mt-3 inline-block rounded-lg border bg-white p-3"
-                    v-html="qrCodeSvg" />
+                <div class="border-border mt-3 inline-block rounded-lg border bg-white p-3">
+                    <img
+                        :src="qrCodeDataUri"
+                        alt="Two-factor authentication QR code"
+                        class="h-44 w-44" />
+                </div>
             </div>
 
+            <!-- Confirm setup -->
+            <form
+                v-if="!isTwoFactorConfirmed"
+                class="border-border max-w-xs space-y-3 border-t pt-5"
+                @submit.prevent="confirmTwoFactor">
+                <h3 class="text-foreground text-sm font-medium">Confirm authenticator app</h3>
+                <p class="text-muted-foreground text-sm">
+                    Enter the 6-digit code from your authenticator app to finish setup.
+                </p>
+                <FormInput
+                    id="two-factor-confirm-code"
+                    v-model="confirmForm.code"
+                    label="Verification code"
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                    required
+                    :error="confirmForm.errors.code" />
+                <Button
+                    variant="primary"
+                    size="sm"
+                    type="submit"
+                    :disabled="confirmForm.processing">
+                    {{ confirmForm.processing ? 'Confirming...' : 'Confirm' }}
+                </Button>
+            </form>
+
             <!-- Recovery codes -->
-            <div class="border-border border-t pt-5">
+            <div v-if="recoveryCodes.length" class="border-border border-t pt-5">
                 <h3 class="text-foreground text-sm font-medium">Recovery codes</h3>
                 <p class="text-muted-foreground mt-1 text-sm">
                     Save these codes somewhere safe. Each can only be used once.
                 </p>
 
-                <div
-                    v-if="recoveryCodes.length"
-                    class="border-border bg-muted mt-3 rounded-lg border">
+                <div class="border-border bg-muted mt-3 rounded-lg border">
                     <div class="columns-2 gap-0 px-4 py-3 sm:columns-3">
                         <p
                             v-for="code in recoveryCodes"
