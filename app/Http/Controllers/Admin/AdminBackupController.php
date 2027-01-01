@@ -134,19 +134,23 @@ class AdminBackupController extends Controller implements HasMiddleware
             return null;
         }
 
-        $backupName = config('backup.backup.name') ?? env('APP_NAME', 'laravel-backup');
+        $backupName = trim((string) (config('backup.backup.name') ?? env('APP_NAME', 'laravel-backup')));
+        if ($backupName === '') {
+            return null;
+        }
+
         $normalizedPath = str_replace('\\', '/', $decodedPath);
         $normalizedPath = preg_replace('#/+#', '/', $normalizedPath);
 
-        if (!str_starts_with($normalizedPath, $backupName . '/') && $normalizedPath !== $backupName) {
+        if (!str_starts_with($normalizedPath, $backupName . '/')) {
             return null;
         }
 
-        if (str_contains($normalizedPath, '..')) {
+        if (str_contains($normalizedPath, '..') || !str_ends_with(strtolower($normalizedPath), '.zip')) {
             return null;
         }
 
-        return $disk->exists($decodedPath) ? $decodedPath : null;
+        return $disk->exists($normalizedPath) ? $normalizedPath : null;
     }
 
     public function download(string $path)

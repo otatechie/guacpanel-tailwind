@@ -16,6 +16,8 @@ class EnsureAccountNotLocked
 
         if ($user->account_locked) {
             auth()->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
 
             return redirect()
                 ->route('login')

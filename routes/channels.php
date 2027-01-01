@@ -14,13 +14,11 @@ use Illuminate\Support\Facades\Broadcast;
 */
 
 Broadcast::channel('users.{userId}', function ($user, string $userId) {
-    return (string) $user->id === (string) $userId;
+    return !$user->account_locked && !$user->disable_account && (string) $user->id === (string) $userId;
 });
 
 Broadcast::channel('system', function ($user) {
-    // Start permissive so you can test:
-    return true;
-
-    // Later you can restrict (e.g. admins only)
-    // return $user->hasRole('admin');
+    return !$user->account_locked &&
+        !$user->disable_account &&
+        $user->canAny(['view-notifications', 'manage-notifications']);
 });

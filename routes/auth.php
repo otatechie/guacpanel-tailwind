@@ -22,7 +22,7 @@ Route::middleware(['guest', 'web'])->group(function () {
                 Route::get('/register', 'create')->name('create');
                 Route::post('/register', 'store')->name('store');
                 Route::post('/login', 'login')->name('login');
-                Route::get('/{token}', 'authenticate')->name('login.authenticate');
+                Route::get('/{token}', 'authenticate')->middleware('throttle:10,1')->name('login.authenticate');
             });
         });
 });
@@ -43,6 +43,7 @@ Route::controller(UserAccountController::class)
         }
 
         if (config('guacpanel.user.account.restore_enabled')) {
-            Route::get('restore/{token}', 'restoreAccount')->name('restore');
+            Route::get('restore/{token}', 'showRestoreAccount')->middleware('throttle:10,1')->name('restore');
+            Route::post('restore/{token}', 'restoreAccount')->middleware('throttle:10,1')->name('restore.confirm');
         }
     });

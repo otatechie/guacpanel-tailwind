@@ -13,9 +13,14 @@ class HandleSocialiteProviders
      *
      * @param \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response) $next
      */
+    private const ALLOWED_PROVIDERS = ['google', 'facebook', 'github', 'linkedin'];
+
     public function handle(Request $request, Closure $next): Response
     {
-        $providers = collect(config('services', []))->filter(fn($provider) => $provider['enabled'] ?? false)->toArray();
+        $providers = collect(self::ALLOWED_PROVIDERS)
+            ->filter(fn(string $provider) => config("services.{$provider}.enabled") === true)
+            ->mapWithKeys(fn(string $provider) => [$provider => ['enabled' => true]])
+            ->toArray();
 
         $providerConfig = config('socialite');
         $providerConfig['providers'] = $providers;

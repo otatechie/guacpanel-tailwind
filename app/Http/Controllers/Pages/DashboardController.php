@@ -7,6 +7,7 @@ use App\Models\LoginHistory;
 use App\Models\Session;
 use App\Models\User;
 use App\Services\FinancialMetricsService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -16,16 +17,21 @@ class DashboardController extends ParentController
 {
     const TREND_DAYS = 14;
 
+    private const METRICS_PERMISSIONS = ['view-users', 'manage-users', 'manage-settings', 'view-audits'];
+
     public function __construct(private FinancialMetricsService $financialMetrics) {}
 
-    public function index()
+    public function index(Request $request)
     {
+        $canViewMetrics = (bool) $request->user()?->canAny(self::METRICS_PERMISSIONS);
+
         return Inertia::render('Dashboard', [
-            'stats' => $this->getStats(),
-            'userGrowth' => $this->getUserGrowth(),
-            'financialMetrics' => $this->getFinancialMetrics(),
-            'trends' => $this->getTrends(),
-            'usersByRole' => $this->getUsersByRole(),
+            'canViewMetrics' => $canViewMetrics,
+            'stats' => $canViewMetrics ? $this->getStats() : null,
+            'userGrowth' => $canViewMetrics ? $this->getUserGrowth() : [],
+            'financialMetrics' => $canViewMetrics ? $this->getFinancialMetrics() : null,
+            'trends' => $canViewMetrics ? $this->getTrends() : null,
+            'usersByRole' => $canViewMetrics ? $this->getUsersByRole() : [],
         ]);
     }
 

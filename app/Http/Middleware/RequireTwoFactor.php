@@ -24,7 +24,9 @@ class RequireTwoFactor
         }
 
         $user = auth()->user();
-        if (!$user->two_factor_secret) {
+        $requiresConfirmation = Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm');
+
+        if (!$user->two_factor_secret || ($requiresConfirmation && !$user->two_factor_confirmed_at)) {
             session()->flash('warning', __('notifications.account.two_factor_required'));
 
             return redirect()->route('user.two.factor');

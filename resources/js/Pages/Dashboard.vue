@@ -13,6 +13,7 @@ defineOptions({
 })
 
 const props = defineProps({
+    canViewMetrics: { type: Boolean, default: false },
     stats: Object,
     userGrowth: Array,
     financialMetrics: Object,
@@ -129,7 +130,7 @@ const hasUserGrowth = computed(() => (props.userGrowth || []).some(month => mont
             <time class="text-muted-foreground text-xs">{{ today }}</time>
         </div>
 
-        <section aria-labelledby="metrics-heading">
+        <section v-if="canViewMetrics" aria-labelledby="metrics-heading">
             <h2 id="metrics-heading" class="sr-only">Key metrics</h2>
             <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <div v-for="metric in metrics" :key="metric.label" class="card px-4 py-4 sm:px-5">
@@ -154,7 +155,7 @@ const hasUserGrowth = computed(() => (props.userGrowth || []).some(month => mont
             </div>
         </section>
 
-        <section class="mt-8" aria-labelledby="financial-heading">
+        <section v-if="canViewMetrics" class="mt-8" aria-labelledby="financial-heading">
             <div class="mb-3 flex items-baseline justify-between">
                 <h2 id="financial-heading" class="text-foreground text-sm font-medium">
                     Financial overview
@@ -195,7 +196,7 @@ const hasUserGrowth = computed(() => (props.userGrowth || []).some(month => mont
             </div>
         </section>
 
-        <section v-if="hasRoles" class="mt-8" aria-labelledby="roles-heading">
+        <section v-if="canViewMetrics && hasRoles" class="mt-8" aria-labelledby="roles-heading">
             <div class="mb-3 flex items-baseline justify-between">
                 <h2 id="roles-heading" class="text-foreground text-sm font-medium">
                     Users by role
@@ -210,7 +211,7 @@ const hasUserGrowth = computed(() => (props.userGrowth || []).some(month => mont
             </div>
         </section>
 
-        <section class="mt-8" aria-labelledby="growth-heading">
+        <section v-if="canViewMetrics" class="mt-8" aria-labelledby="growth-heading">
             <div class="mb-3 flex items-baseline justify-between">
                 <h2 id="growth-heading" class="text-foreground text-sm font-medium">User growth</h2>
                 <span class="text-muted-foreground text-xs">Last 6 months</span>
@@ -221,6 +222,13 @@ const hasUserGrowth = computed(() => (props.userGrowth || []).some(month => mont
                     Populates as users register.
                 </p>
             </div>
+        </section>
+
+        <section v-if="!canViewMetrics" class="card px-5 py-6">
+            <p class="text-foreground text-sm font-medium">Welcome back</p>
+            <p class="text-muted-foreground mt-1 text-sm">
+                Use the navigation menu or command palette to access your account and notifications.
+            </p>
         </section>
     </main>
 </template>

@@ -18,7 +18,7 @@ const inputRef = ref(null)
 const listboxId = useId()
 const restoreFocusTo = ref(null)
 
-const typesenseApiKey = ref(null)
+const allowedCollections = ref([])
 const hasValidApiKey = ref(false)
 const typesenseResults = ref([])
 const isTypesenseSearching = ref(false)
@@ -193,12 +193,13 @@ const handleOverlayClick = e => {
 const fetchTypesenseApiKey = async () => {
     try {
         const response = await axios.get('/typesense/scoped-key')
-        if (response?.data?.apiKey) {
-            typesenseApiKey.value = response.data.apiKey
-            hasValidApiKey.value = true
+        if (response?.data?.configured && Array.isArray(response?.data?.collections)) {
+            allowedCollections.value = response.data.collections
+            hasValidApiKey.value = allowedCollections.value.length > 0
         }
     } catch {
         hasValidApiKey.value = false
+        allowedCollections.value = []
     }
 }
 
@@ -394,9 +395,9 @@ onUnmounted(() => {
         </Transition>
 
         <FederatedSearch
-            v-if="hasValidApiKey && typesenseApiKey && query.length >= 2"
+            v-if="hasValidApiKey && allowedCollections.length > 0 && query.length >= 2"
             :search-query="query"
-            :typesense-api-key="typesenseApiKey"
+            :allowed-collections="allowedCollections"
             @update:results="handleTypesenseResults"
             @searching="handleTypesenseSearching" />
     </Teleport>

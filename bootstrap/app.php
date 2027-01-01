@@ -13,6 +13,7 @@ use App\Http\Middleware\HandleSocialiteProviders;
 use App\Http\Middleware\RedirectIfAuthenticated;
 use App\Http\Middleware\RequireAuthForVerification;
 use App\Http\Middleware\RequireTwoFactor;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\ShareSystemNotifications;
 use App\Http\Middleware\ValidateSignature;
 use App\Jobs\CleanupDeletedAppNotificationsJob;
@@ -45,6 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->web(append: [
+            SecurityHeaders::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             ShareSystemNotifications::class,
@@ -74,10 +76,48 @@ return Application::configure(basePath: dirname(__DIR__))
             if (config('exceptions.emailExceptionEnabled')) {
                 try {
                     // Never mail credentials or secrets submitted with the failing request
-                    $redacted = ['password', 'password_confirmation', 'current_password', 'token', 'code', 'two_factor_code'];
-                    $body = collect(request()?->all() ?? [])
-                        ->map(fn($value, $key) => in_array(strtolower((string) $key), $redacted, true) ? '[REDACTED]' : $value)
-                        ->all();
+                    $sensitivePatterns = [
+                        'password',
+                        'token',
+                        'secret',
+                        'code',
+                        'key',
+                        'auth',
+                        'cookie',
+                        'session',
+                        'credit',
+                        'card',
+                        'cvv',
+                        'ssn',
+                    ];
+
+                    $redact = function (array $items) use (&$redact, $sensitivePatterns): array {
+                        $result = [];
+
+                        foreach ($items as $key => $value) {
+                            $lower = strtolower((string) $key);
+                            $isSensitive = false;
+
+                            foreach ($sensitivePatterns as $pattern) {
+                                if (str_contains($lower, $pattern)) {
+                                    $isSensitive = true;
+                                    break;
+                                }
+                            }
+
+                            if ($isSensitive) {
+                                $result[$key] = '[REDACTED]';
+                            } elseif (is_array($value)) {
+                                $result[$key] = $redact($value);
+                            } else {
+                                $result[$key] = $value;
+                            }
+                        }
+
+                        return $result;
+                    };
+
+                    $body = $redact(request()?->all() ?? []);
 
                     $content = [
                         'message' => $e->getMessage(),

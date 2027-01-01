@@ -19,6 +19,7 @@ const props = defineProps({
     user: { type: Object, required: true },
     qrCodeSvg: { type: String, default: null },
     recoveryCodes: { type: Array, default: () => [] },
+    twoFactorSecretsLocked: { type: Boolean, default: false },
     profileEnabled: { type: Boolean, default: false },
     twoFactorEnabled: { type: Boolean, default: false },
     passwordEnabled: { type: Boolean, default: false },
@@ -94,6 +95,7 @@ watch(activeTab, index => {
                         :user="user"
                         :qrCodeSvg="qrCodeSvg"
                         :recoveryCodes="recoveryCodes"
+                        :twoFactorSecretsLocked="twoFactorSecretsLocked"
                         :twoFactorEnabled="twoFactorEnabled" />
                 </div>
 
