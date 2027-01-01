@@ -14,6 +14,7 @@ defineProps({
 })
 
 const form = useForm({
+    current_password: '',
     password: '',
     password_confirmation: '',
 })
@@ -40,9 +41,20 @@ const submit = () => {
             <ul
                 class="border-border bg-muted text-muted-foreground rounded-lg border px-4 py-3 text-xs leading-relaxed"
                 aria-label="Password requirements">
-                <li>At least 8 characters</li>
-                <li>One uppercase letter, one number, one special character</li>
+                <li>At least 12 characters</li>
+                <li>Upper and lower case letters, a number, and a special character</li>
             </ul>
+
+            <FormInput
+                v-if="user?.has_password !== false"
+                id="current_password"
+                v-model="form.current_password"
+                label="Current password"
+                type="password"
+                :show-required-marker="false"
+                required
+                autocomplete="current-password"
+                :error="form.errors.current_password" />
 
             <FormInput
                 id="password"

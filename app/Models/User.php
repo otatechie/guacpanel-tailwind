@@ -46,6 +46,14 @@ class User extends Authenticatable implements Auditable, MustVerifyEmail
         'restore_token',
     ];
 
+    protected $auditExclude = [
+        'password',
+        'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
+        'restore_token',
+    ];
+
     protected $fillable = [
         'name',
         'email',
@@ -384,11 +392,12 @@ class User extends Authenticatable implements Auditable, MustVerifyEmail
 
     public function toSearchableArray(): array
     {
-        return array_merge($this->toArray(), [
+        return [
             'id' => (string) $this->id,
-            'created_at' => $this->created_at->timestamp,
+            'name' => $this->name,
+            'created_at' => $this->created_at?->timestamp ?? 0,
             'collection_name' => 'users',
-        ]);
+        ];
     }
 
     // Multiple Listeners Safety Net Override

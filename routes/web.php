@@ -43,6 +43,12 @@ Route::middleware(['web', 'auth', 'auth.session'])->group(function () {
     // Logout Route
     Route::post('logout', [LogoutController::class, 'destroy'])->name('logout');
 
+    // Allow exiting impersonation even when the impersonated user lacks 2FA,
+    // has an expired/unverified account, or is forced to change their password.
+    Route::post('admin/users/impersonate/stop', [ImpersonationController::class, 'stop'])->name(
+        'admin.user.impersonate.stop',
+    );
+
     Route::middleware([
         'account.locked',
         'account.disabled',
@@ -212,7 +218,6 @@ Route::middleware(['web', 'auth', 'auth.session'])->group(function () {
                                 ->name('impersonate.')
                                 ->controller(ImpersonationController::class)
                                 ->group(function () {
-                                    Route::post('/stop', 'stop')->name('stop');
                                     Route::post('/{user}', 'start')
                                         ->name('start')
                                         ->middleware('permission:impersonate-users');

@@ -4,7 +4,6 @@ import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 // import { viteCommonjs, esbuildCommonjs } from "@originjs/vite-plugin-commonjs";
-import { ViteMinifyPlugin } from "vite-plugin-minify";
 
 export default defineConfig(() => {
   return {
@@ -29,26 +28,6 @@ export default defineConfig(() => {
         },
       }),
       // viteCommonjs(),
-      ViteMinifyPlugin({
-        removeComments: true,
-        collapseWhitespace: true,
-        conservativeCollapse: true,
-        removeRedundantAttributes: true,
-        useShortDoctype: true,
-        keepClosingSlash: true,
-        removeEmptyAttributes: true,
-        removeScriptTypeAttributes: true,
-        removeStyleLinkTypeAttributes: true,
-        sortAttributes: true,
-        sortClassName: true,
-        minifyCSS: true,
-        minifyJS: true,
-        ignoreCustomFragments: [
-          /<%[\s\S]*?%>/,
-          /<\?[\s\S]*?\?>/,
-          /\{\{[\s\S]*?\}\}/,
-        ],
-      }),
     ],
     resolve: {
       alias: {

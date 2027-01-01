@@ -35,7 +35,7 @@ return [
                 'tls' => [
                     'local_cert' => env('REVERB_TLS_CERT'),
                     'local_pk' => env('REVERB_TLS_KEY'),
-                    'verify_peer' => false,
+                    'verify_peer' => env('REVERB_TLS_VERIFY_PEER', true),
                 ],
             ],
             'max_request_size' => env('REVERB_MAX_REQUEST_SIZE', 10_000),
@@ -82,7 +82,20 @@ return [
                     'scheme' => env('REVERB_SCHEME', 'https'),
                     'useTLS' => env('REVERB_SCHEME', 'https') === 'https',
                 ],
-                'allowed_origins' => ['*'],
+                'allowed_origins' => array_values(
+                    array_filter(
+                        array_map(
+                            'trim',
+                            explode(
+                                ',',
+                                (string) env(
+                                    'REVERB_ALLOWED_ORIGINS',
+                                    parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST) ?: 'localhost',
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
                 'ping_interval' => env('REVERB_APP_PING_INTERVAL', 60),
                 'activity_timeout' => env('REVERB_APP_ACTIVITY_TIMEOUT', 30),
                 'max_connections' => env('REVERB_APP_MAX_CONNECTIONS'),

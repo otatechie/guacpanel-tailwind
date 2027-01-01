@@ -15,7 +15,7 @@ const props = defineProps({
 
 const deactivateModal = ref(false)
 const deleteModal = ref(false)
-const deactivateForm = useForm({})
+const deactivateForm = useForm({ password: '' })
 const deleteForm = useForm({ password: '' })
 
 /* Deleting soft-deletes and emails a signed restore link, so promising the user
@@ -33,8 +33,15 @@ const deactivateAccount = () => {
         preserveScroll: true,
         onSuccess: () => {
             deactivateModal.value = false
+            deactivateForm.reset()
         },
     })
+}
+
+const closeDeactivateModal = () => {
+    deactivateModal.value = false
+    deactivateForm.reset()
+    deactivateForm.clearErrors()
 }
 
 const deleteAccount = () => {
@@ -109,19 +116,27 @@ const closeDeleteModal = () => {
         </div>
     </section>
 
-    <Modal :show="deactivateModal" @close="deactivateModal = false" size="sm">
+    <Modal :show="deactivateModal" @close="closeDeactivateModal" size="sm">
         <template #title>Deactivate account</template>
         <template #default>
-            <p class="text-muted-foreground text-sm">
-                You will be signed out immediately and will not be able to sign back in.
-                Reactivating requires an administrator.
-            </p>
+            <form class="space-y-4" @submit.prevent="deactivateAccount">
+                <p class="text-muted-foreground text-sm">
+                    You will be signed out immediately and will not be able to sign back in.
+                    Reactivating requires an administrator.
+                </p>
+                <FormInput
+                    v-if="deletePasswordRequired"
+                    v-model="deactivateForm.password"
+                    label="Confirm your password"
+                    type="password"
+                    autocomplete="current-password"
+                    :error="deactivateForm.errors.password"
+                    required />
+            </form>
         </template>
         <template #footer>
             <div class="flex justify-end gap-3">
-                <Button variant="secondary" size="sm" @click="deactivateModal = false">
-                    Cancel
-                </Button>
+                <Button variant="secondary" size="sm" @click="closeDeactivateModal">Cancel</Button>
                 <Button
                     variant="danger"
                     size="sm"

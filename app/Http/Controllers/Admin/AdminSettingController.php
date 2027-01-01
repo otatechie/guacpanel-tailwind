@@ -7,6 +7,7 @@ use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
 
@@ -56,6 +57,7 @@ class AdminSettingController extends Controller implements HasMiddleware
         }
 
         Setting::updateOrCreate([], $validatedData);
+        Cache::forget('passwordless_login');
 
         return redirect()->back()->with('success', __('notifications.admin.settings_updated_successfully'));
     }

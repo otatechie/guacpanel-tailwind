@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
+use Laravel\Fortify\Features;
+use Laravel\Fortify\Fortify;
+use Spatie\Permission\Models\Role;
 
 class MagicLinkController extends Controller
 {
@@ -27,9 +30,17 @@ class MagicLinkController extends Controller
         }
     }
 
+    protected function checkRegistrationEnabled(): void
+    {
+        if (!config('guacpanel.registration_enabled') || !Features::enabled(Features::registration())) {
+            abort(404, 'Registration is disabled.');
+        }
+    }
+
     public function create()
     {
         $this->checkPasswordlessEnabled();
+        $this->checkRegistrationEnabled();
 
         return Inertia::render('Auth/RegisterMagicLink');
     }
@@ -37,6 +48,7 @@ class MagicLinkController extends Controller
     public function store(Request $request)
     {
         $this->checkPasswordlessEnabled();
+        $this->checkRegistrationEnabled();
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -55,9 +67,13 @@ class MagicLinkController extends Controller
 
         $user = User::create([
             'name' => $validated['name'],
-            'email' => $validated['email'],
-            'email_verified_at' => now(),
+            'email' => Str::lower($validated['email']),
         ]);
+
+        $regularRole = config('seeders.users.regular.role');
+        if ($regularRole && Role::where('name', $regularRole)->exists()) {
+            $user->assignRole($regularRole);
+        }
 
         $this->sendLoginLink($user, true);
         session()->flash('success', 'Account created! Check your email for the login link.');
@@ -73,26 +89,27 @@ class MagicLinkController extends Controller
             'email' => ['required', 'email'],
         ]);
 
-        $key = 'magic_link_login_' . $request->ip();
-        if (RateLimiter::tooManyAttempts($key, 5)) {
-            $seconds = RateLimiter::availableIn($key);
+        $normalizedEmail = Str::lower($validated['email']);
+        $ipKey = 'magic_link_login_' . $request->ip();
+        $emailKey = 'magic_link_login_email_' . sha1($normalizedEmail);
+
+        if (RateLimiter::tooManyAttempts($ipKey, 5) || RateLimiter::tooManyAttempts($emailKey, 3)) {
+            $seconds = max(RateLimiter::availableIn($ipKey), RateLimiter::availableIn($emailKey));
 
             return back()->withErrors([
                 'email' => "Too many login attempts. Please try again in {$seconds} seconds.",
             ]);
         }
-        RateLimiter::hit($key, 60); // 1 minute
+        RateLimiter::hit($ipKey, 60); // 1 minute
+        RateLimiter::hit($emailKey, 60);
 
-        $user = User::where('email', $validated['email'])->first();
+        $user = User::where('email', $normalizedEmail)->first();
 
-        if (!$user) {
-            return back()->withErrors([
-                'email' => 'We could not find a user with that email address.',
-            ]);
+        if ($user && !$user->account_locked && !$user->disable_account) {
+            $this->sendLoginLink($user, false);
         }
 
-        $this->sendLoginLink($user, false);
-        session()->flash('success', 'We have emailed you a magic link to login!');
+        session()->flash('success', 'If an account exists for that email address, we have emailed a magic login link.');
 
         return back();
     }
@@ -131,7 +148,7 @@ class MagicLinkController extends Controller
         $cacheKey = "magic_link:{$request->token}";
         $tokenData = Cache::get($cacheKey);
 
-        if (!$tokenData || !isset($tokenData['user_id'])) {
+        if (!$tokenData || !is_array($tokenData) || !isset($tokenData['user_id'])) {
             return redirect()
                 ->route('login')
                 ->with('error', 'This magic link has expired or is invalid. Please request a new one.');
@@ -148,11 +165,55 @@ class MagicLinkController extends Controller
 
         $user = User::findOrFail($tokenData['user_id']);
 
+        if ($user->account_locked) {
+            return redirect()
+                ->route('login')
+                ->with(
+                    'error',
+                    __('notifications.account.locked', ['email' => config('guacpanel.admin.support_email')]),
+                );
+        }
+
+        if ($user->disable_account) {
+            return redirect()
+                ->route('login')
+                ->with(
+                    'warning',
+                    __('notifications.account.disabled', ['email' => config('guacpanel.admin.support_email')]),
+                );
+        }
+
+        if (!$user->hasVerifiedEmail()) {
+            $user->markEmailAsVerified();
+        }
+
+        if ($this->requiresTwoFactorChallenge($user)) {
+            $request->session()->put([
+                'login.id' => $user->getKey(),
+                'login.remember' => false,
+            ]);
+
+            return redirect()->route('two-factor.login');
+        }
+
         auth()->guard('web')->login($user);
         $request->session()->regenerate();
 
         return redirect()
             ->intended(config('fortify.home'))
             ->with('success', 'Welcome back! You have been successfully logged in.');
+    }
+
+    private function requiresTwoFactorChallenge(User $user): bool
+    {
+        if (!Features::enabled(Features::twoFactorAuthentication())) {
+            return false;
+        }
+
+        if (Fortify::confirmsTwoFactorAuthentication()) {
+            return !is_null($user->two_factor_secret) && !is_null($user->two_factor_confirmed_at);
+        }
+
+        return !is_null($user->two_factor_secret);
     }
 }

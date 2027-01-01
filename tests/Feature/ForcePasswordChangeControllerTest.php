@@ -37,6 +37,7 @@ test('it allows users to update password with valid data', function () {
         ->withSession(['_token' => 'test-token'])
         ->post(route('user.password.change.update'), [
             '_token' => 'test-token',
+            'current_password' => 'password',
             'password' => 'NewPassword123!',
             'password_confirmation' => 'NewPassword123!',
         ]);
@@ -125,6 +126,7 @@ test('it enforces rate limiting for password update attempts', function () {
         ->withSession(['_token' => 'test-token'])
         ->post(route('user.password.change.update'), [
             '_token' => 'test-token',
+            'current_password' => 'password',
             'password' => 'NewPassword123!',
             'password_confirmation' => 'NewPassword123!',
         ]);

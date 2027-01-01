@@ -7,9 +7,9 @@ const props = defineProps({
         type: String,
         required: true,
     },
-    typesenseApiKey: {
-        type: String,
-        required: true,
+    allowedCollections: {
+        type: Array,
+        default: () => [],
     },
 })
 
@@ -19,7 +19,7 @@ const federatedResults = ref([])
 const isFederatedSearching = ref(false)
 
 const performFederatedSearch = async () => {
-    if (!props.searchQuery || !props.typesenseApiKey) {
+    if (!props.searchQuery || !props.allowedCollections.length) {
         federatedResults.value = []
         emit('update:results', [])
         return
@@ -29,64 +29,76 @@ const performFederatedSearch = async () => {
     emit('searching', true)
 
     try {
-        const searchResponse = await axios.post('/typesense/multi-search', {
-            searches: [
-                {
-                    collection: 'users',
-                    q: props.searchQuery,
-                    query_by: 'name',
-                    sort_by: '_text_match:desc',
-                    per_page: 5,
-                },
-                {
-                    collection: 'financial_metrics',
-                    q: props.searchQuery,
-                    query_by: 'category,type',
-                    sort_by: '_text_match:desc',
-                    per_page: 5,
-                },
-            ],
-        })
+        const searches = []
 
-        const userResults = searchResponse.data.results[0].hits.map(hit => ({
-            ...hit.document,
-            collection_name: 'users',
-            url: `/admin/users`,
-            displayTitle:
-                hit.highlights?.length > 0 && hit.highlights[0].field === 'name'
-                    ? hit.highlights[0].snippet
-                    : hit.document.name || 'User',
-            displaySubtitle: hit.document.email || '',
-        }))
+        if (props.allowedCollections.includes('users')) {
+            searches.push({
+                collection: 'users',
+                q: props.searchQuery,
+                per_page: 5,
+            })
+        }
 
-        const financialResults = searchResponse.data.results[1].hits.map(hit => {
-            const category =
-                hit.highlights?.length > 0 && hit.highlights[0].field === 'category'
-                    ? hit.highlights[0].snippet
-                    : hit.document.category || 'Unknown'
+        if (props.allowedCollections.includes('financial_metrics')) {
+            searches.push({
+                collection: 'financial_metrics',
+                q: props.searchQuery,
+                per_page: 5,
+            })
+        }
 
-            const type =
-                hit.highlights?.length > 0 && hit.highlights[0].field === 'type'
-                    ? hit.highlights[0].snippet
-                    : hit.document.type || 'Unknown'
+        const searchResponse = await axios.post('/typesense/multi-search', { searches })
 
-            const amount = hit.document.amount
-                ? parseFloat(hit.document.amount).toLocaleString('en-US', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                  })
-                : '0.00'
+        const results = searchResponse.data?.results || []
+        const combined = []
 
-            return {
-                ...hit.document,
-                collection_name: 'financial_metrics',
-                url: `/admin/financial-metrics/${hit.document.id}`,
-                displayTitle: `${category} - ${type}`,
-                displaySubtitle: `Amount: $${amount}`,
+        searches.forEach((search, idx) => {
+            const hits = results[idx]?.hits || []
+
+            if (search.collection === 'users') {
+                hits.forEach(hit => {
+                    combined.push({
+                        ...hit.document,
+                        collection_name: 'users',
+                        url: `/admin/users`,
+                        displayTitle:
+                            hit.highlights?.length > 0 && hit.highlights[0].field === 'name'
+                                ? hit.highlights[0].snippet
+                                : hit.document.name || 'User',
+                        displaySubtitle: '',
+                    })
+                })
+            } else if (search.collection === 'financial_metrics') {
+                hits.forEach(hit => {
+                    const category =
+                        hit.highlights?.length > 0 && hit.highlights[0].field === 'category'
+                            ? hit.highlights[0].snippet
+                            : hit.document.category || 'Unknown'
+
+                    const type =
+                        hit.highlights?.length > 0 && hit.highlights[0].field === 'type'
+                            ? hit.highlights[0].snippet
+                            : hit.document.type || 'Unknown'
+
+                    const amount = hit.document.amount
+                        ? parseFloat(hit.document.amount).toLocaleString('en-US', {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                          })
+                        : '0.00'
+
+                    combined.push({
+                        ...hit.document,
+                        collection_name: 'financial_metrics',
+                        url: `/admin/financial-metrics/${hit.document.id}`,
+                        displayTitle: `${category} - ${type}`,
+                        displaySubtitle: `Amount: $${amount}`,
+                    })
+                })
             }
         })
 
-        federatedResults.value = [...userResults, ...financialResults]
+        federatedResults.value = combined
         emit('update:results', federatedResults.value)
     } catch {
         federatedResults.value = []

@@ -20,7 +20,15 @@ return [
                  *
                  * Directories used by the backup process will automatically be excluded.
                  */
-                'exclude' => [base_path('vendor'), base_path('node_modules')],
+                'exclude' => [
+                    base_path('vendor'),
+                    base_path('node_modules'),
+                    base_path('.env'),
+                    base_path('.env.backup'),
+                    base_path('.env.production'),
+                    storage_path('app/backup-temp'),
+                    storage_path('logs'),
+                ],
 
                 /*
                  * Determines if symlinks should be followed.

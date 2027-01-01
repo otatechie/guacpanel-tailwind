@@ -18,12 +18,29 @@ class ImpersonationController extends Controller
             abort(403, 'You do not have permission to impersonate users.');
         }
 
+        if (session()->has('impersonator_id')) {
+            return back()->with('error', 'You are already impersonating another user.');
+        }
+
         if ($impersonator->id === $user->id) {
             return back()->with('error', 'You cannot impersonate yourself.');
         }
 
         if ($user->isSuperUser() && !$impersonator->isSuperUser()) {
             return back()->with('error', 'You cannot impersonate a super admin.');
+        }
+
+        if (!$impersonator->isSuperUser()) {
+            $impersonatorPerms = $impersonator->getAllPermissions()->pluck('name');
+            $targetPerms = $user->getAllPermissions()->pluck('name');
+
+            if ($targetPerms->diff($impersonatorPerms)->isNotEmpty()) {
+                return back()->with('error', 'You cannot impersonate a user with higher privileges.');
+            }
+        }
+
+        if ($user->account_locked || $user->disable_account) {
+            return back()->with('error', 'You cannot impersonate a locked or disabled account.');
         }
 
         session()->put('impersonator_id', $impersonator->id);
@@ -55,11 +72,13 @@ class ImpersonationController extends Controller
 
         $impersonator = User::find($impersonatorId);
 
-        if (!$impersonator) {
+        if (!$impersonator || $impersonator->account_locked || $impersonator->disable_account) {
             session()->forget(['impersonator_id', 'impersonator_name']);
             Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
 
-            return redirect()->route('login')->with('error', 'Original user not found.');
+            return redirect()->route('login')->with('error', 'Original user is no longer available.');
         }
 
         $impersonatedName = $request->user()->name;

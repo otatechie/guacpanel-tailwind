@@ -15,6 +15,7 @@ defineProps({
     user: { type: Object, required: true },
     qrCodeSvg: { type: String, default: null },
     recoveryCodes: { type: Array, default: () => [] },
+    twoFactorSecretsLocked: { type: Boolean, default: false },
     twoFactorEnabled: { type: Boolean, default: false },
 })
 </script>
@@ -31,8 +32,8 @@ defineProps({
                 { label: 'Two-factor authentication' },
             ]">
             <template #actions>
-                <Badge dot :variant="user.two_factor_secret ? 'success' : 'neutral'">
-                    {{ user.two_factor_secret ? 'On' : 'Off' }}
+                <Badge dot :variant="user.two_factor_enabled ? 'success' : 'neutral'">
+                    {{ user.two_factor_enabled ? 'On' : 'Off' }}
                 </Badge>
             </template>
         </PageHeader>
@@ -41,6 +42,7 @@ defineProps({
             :user="user"
             :qrCodeSvg="qrCodeSvg"
             :recoveryCodes="recoveryCodes"
+            :twoFactorSecretsLocked="twoFactorSecretsLocked"
             :twoFactorEnabled="twoFactorEnabled"
             :showHeading="false" />
     </main>

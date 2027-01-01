@@ -92,11 +92,29 @@ test('user without 2FA is redirected to 2FA setup when enforcement is on', funct
     $response->assertRedirect(route('user.two.factor'));
 });
 
-test('user with 2FA configured passes enforcement', function () {
+test('user with unconfirmed 2FA is still redirected to 2FA setup when enforcement is on', function () {
     Setting::create(['two_factor_authentication' => true]);
     Permission::firstOrCreate(['name' => 'manage-settings']);
 
-    $user = User::factory()->create(['two_factor_secret' => encrypt('secret')]);
+    $user = User::factory()->create([
+        'two_factor_secret' => encrypt('secret'),
+        'two_factor_confirmed_at' => null,
+    ]);
+    $user->givePermissionTo('manage-settings');
+
+    $response = $this->actingAs($user)->get(route('admin.setting.index'));
+
+    $response->assertRedirect(route('user.two.factor'));
+});
+
+test('user with confirmed 2FA configured passes enforcement', function () {
+    Setting::create(['two_factor_authentication' => true]);
+    Permission::firstOrCreate(['name' => 'manage-settings']);
+
+    $user = User::factory()->create([
+        'two_factor_secret' => encrypt('secret'),
+        'two_factor_confirmed_at' => now(),
+    ]);
     $user->givePermissionTo('manage-settings');
 
     $response = $this->actingAs($user)->get(route('admin.setting.index'));

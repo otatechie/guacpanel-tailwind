@@ -45,11 +45,17 @@ class FortifyServiceProvider extends ServiceProvider
                 'canRegister' => Features::enabled(Features::registration()),
                 'status' => $request->session()->get('status'),
                 'providersConfig' => $request->attributes->get('providersConfig'),
-                'demo' => [
-                    'enabled' => config('guacpanel.demo.enabled'),
-                    'username' => config('guacpanel.demo.login.username'),
-                    'password' => config('guacpanel.demo.login.password'),
-                ],
+                'demo' => config('guacpanel.demo.enabled')
+                    ? [
+                        'enabled' => true,
+                        'username' => config('guacpanel.demo.login.username'),
+                        'password' => config('guacpanel.demo.login.password'),
+                    ]
+                    : [
+                        'enabled' => false,
+                        'username' => null,
+                        'password' => null,
+                    ],
             ]);
         });
 
